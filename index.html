@@ -1,0 +1,160 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="theme-color" content="#0b1222">
+  <link rel="apple-touch-icon" href="icon-192.png">
+  <link rel="manifest" href="manifest.webmanifest">
+  <title>DVD-Filme</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <header class="app-header">
+    <h1>🎬 DVD-Filme</h1>
+    <div class="header-actions">
+      <button id="btnExport" title="JSON exportieren">Export</button>
+      <label for="importFile" class="btn-like" title="JSON importieren">Import
+        <input id="importFile" type="file" accept="application/json" hidden>
+      </label>
+      <button id="btnClear" class="danger" title="Alle Einträge löschen (lokal)">Alles löschen</button>
+    </div>
+  </header>
+
+  <section class="install-hint" id="installHint" hidden>
+    <p>➕ Tipp: Füge diese App zu deinem Startbildschirm hinzu (Teilen → Zum Home-Bildschirm).</p>
+  </section>
+
+  <main>
+    <section class="card">
+      <h2>Neuen Film erfassen</h2>
+      <form id="dvdForm">
+        <div class="grid">
+          <label>Titel<input required name="title" id="titleInput" placeholder="z. B. Der Pate"></label>
+          <label>Genre<input name="genre" placeholder="z. B. Drama"></label>
+          <label>Erscheinungs-Jahr<input name="year" type="number" min="1888" max="2100" placeholder="z. B. 1972"></label>
+          <label>Hauptdarsteller<input name="actors" placeholder="z. B. Marlon Brando; Al Pacino"></label>
+          <label>Musik komponiert<input name="musicBy" placeholder="z. B. Nino Rota"></label>
+          <label>Filmlänge (Minuten)<input name="length" type="number" min="1" placeholder="z. B. 175"></label>
+          <label>Drehort<input name="location" placeholder="z. B. New York"></label>
+          <label>Archive-Nr.<input name="archiveNo" placeholder="z. B. A-0012"></label>
+          <label>Foto von Cover
+            <input name="cover" type="file" accept="image/*" capture="environment">
+            <small>iPhone: Kamera öffnen über „Foto aufnehmen“.</small>
+          </label>
+          <label>Trailer-URL (YouTube/Vimeo)
+            <input name="trailerUrl" type="url" placeholder="https://youtu.be/...">
+            <small>Optional: Link zum Trailer einfügen.</small>
+          </label>
+          <label>Trailer-Video (lokal, kurz)
+            <input name="trailerFile" type="file" accept="video/*" capture="environment">
+            <small>Optional: Kurzen Clip aufnehmen/hochladen (empfohlen &lt; 30 MB).</small>
+          </label>
+        </div>
+
+        <div class="omdb card-sub">
+          <div class="omdb-row">
+            <strong>🔎 OMDb Autovervollständigung</strong>
+            <label>API-Key
+              <input id="omdbKey" placeholder="OMDb API Key" value="dbe8f041">
+            </label>
+            <label>Titelsuche
+              <input id="omdbQuery" placeholder="Filmtitel suchen …">
+            </label>
+            <button type="button" id="btnOmdbSearch" class="ghost">OMDb suchen</button>
+          </div>
+          <div id="omdbResults" class="omdb-results"></div>
+          <small class="muted">Wähle ein Ergebnis zum Auto-Ausfüllen (Titel, Jahr, Genre, Hauptdarsteller, Länge, Cover).</small>
+        </div>
+
+        <div class="form-actions">
+          <button type="submit">Speichern</button>
+          <button type="reset" class="ghost">Zurücksetzen</button>
+        </div>
+      </form>
+    </section>
+
+    <section class="card">
+      <h2>Suche & Filter</h2>
+      <div class="search-grid">
+        <input id="q" placeholder="Suche in Titel, Genre, Darsteller, Musik, Drehort, Archive-Nr. …">
+        <select id="yearFilter">
+          <option value="">Alle Jahre</option>
+        </select>
+        <select id="genreFilter" multiple>
+        </select>
+        <label class="fav-toggle">
+          <input id="favOnly" type="checkbox">
+          <span>Nur ★ Favoriten</span>
+        </label>
+        <select id="sortBy">
+          <option value="title">Sortieren: Titel (A–Z)</option>
+          <option value="yearDesc">Jahr (neu → alt)</option>
+          <option value="yearAsc">Jahr (alt → neu)</option>
+          <option value="lenDesc">Länge (lang → kurz)</option>
+          <option value="lenAsc">Länge (kurz → lang)</option>
+        </select>
+        <button id="btnResetFilters" class="ghost">Filter zurücksetzen</button>
+      </div>
+    </section>
+
+    <section class="card">
+      <h2>Meine DVDs</h2>
+      <div id="list" class="list"></div>
+      <p id="emptyState" class="muted">Noch keine Einträge. Erfasse deinen ersten Film oben 👆.</p>
+    </section>
+  </main>
+
+  <template id="cardTemplate">
+    <article class="dvd-card">
+      <button class="fav-btn" title="Als Favorit markieren">★</button>
+      <img class="cover" alt="Cover">
+      <div class="meta">
+        <h3 class="title"></h3>
+        <div class="rows"></div>
+        <div class="chip-row"></div>
+        <div class="trailer"></div>
+        <div class="actions">
+          <button class="edit">Bearbeiten</button>
+          <button class="delete danger">Löschen</button>
+        </div>
+      </div>
+      <span class="dupe-badge" hidden>Duplikat</span>
+    </article>
+  </template>
+
+  <dialog id="editDialog">
+    <form method="dialog" id="editForm" class="edit-form">
+      <h3>Eintrag bearbeiten</h3>
+      <div class="grid">
+        <label>Titel<input required name="title"></label>
+        <label>Genre<input name="genre"></label>
+        <label>Erscheinungs-Jahr<input name="year" type="number" min="1888" max="2100"></label>
+        <label>Hauptdarsteller<input name="actors"></label>
+        <label>Musik komponiert<input name="musicBy"></label>
+        <label>Filmlänge (Minuten)<input name="length" type="number" min="1"></label>
+        <label>Drehort<input name="location"></label>
+        <label>Archive-Nr.<input name="archiveNo"></label>
+        <label>Trailer-URL<input name="trailerUrl" type="url" placeholder="https://youtu.be/..."></label>
+        <label>Neues Cover (optional)<input name="cover" type="file" accept="image/*" capture="environment"></label>
+        <label>Neues Trailer-Video (optional)<input name="trailerFile" type="file" accept="video/*" capture="environment"></label>
+        <label class="row-inline">
+          <input type="checkbox" name="favorite"> Als Favorit markieren
+        </label>
+      </div>
+      <menu>
+        <button value="cancel" class="ghost">Abbrechen</button>
+        <button value="save" class="primary">Speichern</button>
+      </menu>
+    </form>
+  </dialog>
+
+  <footer class="footer">
+    <small>Speichert lokal auf deinem Gerät (IndexedDB). Funktioniert offline. – v1.6</small>
+  </footer>
+
+  <script src="app.js"></script>
+</body>
+</html>
